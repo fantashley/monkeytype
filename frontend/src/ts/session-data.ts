@@ -15,7 +15,10 @@ import { loadTags } from "./queries/tags";
 import { loadUserData } from "./queries/user";
 import { clearSentryUser, setSentryUser } from "./integrations/sentry";
 import { clearUserResponse } from "./ape/user";
+import { signOut } from "./auth/actions";
 import { getUserId } from "./auth/state";
+import { showErrorNotification } from "./states/notifications";
+import { isOidcAuth } from "./utils/env";
 import { UserDataLoadError } from "./utils/user-data-load-error";
 
 /** The signed in user's data load (user, tags, presets, custom themes, remote config). */
@@ -72,6 +75,20 @@ async function getDataAndInit(): Promise<void> {
   await RemoteConfig.applyFromServer(remoteConfig);
 }
 
+/**
+ * Whether the backend rejected the OIDC session (401: eg. its tokens were
+ * revoked, which the stored user doesn't tell) or doesn't know its user (404:
+ * looking for a new user failed at start). Retrying can't fix either, signing
+ * in again does: it gets a new token, or starts the sign up.
+ */
+function needsNewOidcSignIn(error: unknown): boolean {
+  return (
+    isOidcAuth() &&
+    error instanceof UserDataLoadError &&
+    (error.responseCode === 401 || error.responseCode === 404)
+  );
+}
+
 async function load(uid: string): Promise<void> {
   const id = ++lastLoadId;
   setLastLoad({ id, uid, state: loading });
@@ -82,8 +99,13 @@ async function load(uid: string): Promise<void> {
     await getDataAndInit();
     if (isCurrent()) setLastLoad({ id, uid, state: { status: "loaded" } });
   } catch (error) {
-    // no notification: the loading page shows the error
     console.error(error);
+    if (isCurrent() && needsNewOidcSignIn(error)) {
+      showErrorNotification("Your session is not valid, please sign in again");
+      signOut();
+      return;
+    }
+    // no notification: the loading page shows the error
     if (isCurrent()) {
       setLastLoad({ id, uid, state: { status: "failed", error } });
     }
