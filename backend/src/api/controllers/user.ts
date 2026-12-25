@@ -91,6 +91,7 @@ import { MILLISECONDS_IN_DAY } from "@monkeytype/util/date-and-time";
 import { MonkeyRequest } from "../types";
 import { tryCatch } from "@monkeytype/util/trycatch";
 import * as ConnectionsDal from "../../dal/connections";
+import * as EventLogsDal from "../../dal/event-logs";
 import { PersonalBest } from "@monkeytype/schemas/shared";
 
 async function verifyCaptcha(captcha: string): Promise<void> {
@@ -279,6 +280,7 @@ export async function resetUser(req: MonkeyRequest): Promise<MonkeyResponse> {
 
   const promises = [
     UserDAL.resetUser(uid),
+    EventLogsDal.deleteAll(uid),
     deleteAllApeKeys(uid),
     deleteAllPresets(uid),
     deleteAllResults(uid),
@@ -347,6 +349,7 @@ export async function clearPb(req: MonkeyRequest): Promise<MonkeyResponse> {
   const { uid } = req.ctx.decodedToken;
 
   await UserDAL.clearPb(uid);
+  await EventLogsDal.deleteAll(uid);
   await purgeUserFromDailyLeaderboards(
     uid,
     req.ctx.configuration.dailyLeaderboards,

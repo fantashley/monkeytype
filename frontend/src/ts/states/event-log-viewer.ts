@@ -1,10 +1,11 @@
 import { createSignal } from "solid-js";
 
-import type { EventLog, TestEventType } from "../test/events/types";
+import type { EventLog, TestEventType } from "@monkeytype/schemas/event-log";
+import { compressEventLog } from "@monkeytype/event-log/compress";
 
 /**
  * State for the dev event log viewer, deliberately kept outside the component.
- * The modal gets edited constantly while working on it and vite hot reload
+ * The page gets edited constantly while working on it and vite hot reload
  * remounts the component on every save - holding the loaded log out here means
  * a save no longer throws away whatever was being inspected. This module is
  * only re-executed if this file itself changes.
@@ -65,6 +66,14 @@ export function getEventLogMaxMs(log: EventLog): number {
 export function setEventLog(log: EventLog): void {
   setEventLogSignal(log);
   setCurrentMs(getEventLogMaxMs(log));
+}
+
+/** Opens `log` in the viewer's preview, as its "Load latest data" does. */
+export function showEventLogInViewer(log: EventLog): void {
+  setEventLog(log);
+  void compressEventLog(log).then(setRaw);
+  setError(null);
+  setStage("preview");
 }
 
 /**

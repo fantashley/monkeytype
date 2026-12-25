@@ -1,17 +1,17 @@
-import { createSignal, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 import { envConfig } from "virtual:env-config";
 
+import type { AuthMethodInfo } from "../../../auth/providers/types";
+
+import { addAuthMethod } from "../../../auth/actions";
 import {
-  addAuthProvider,
-  AuthMethod,
-  getAuthMethodDisplay,
-  getAuthMethodEmailReactive,
-  getAuthMethodIcon,
-  hasAdditionalAuthMethodsReactive,
-  isUsingAuthenticationReactive,
-  ProviderAuthMethod,
-} from "../../../auth";
-import { isOidcAuth } from "../../../auth-provider";
+  getAuthMethodEmail,
+  getThirdParties,
+  hasOtherAuthMethods,
+  isUsingAuthMethod,
+  supportsPassword,
+} from "../../../auth/state";
+import { isOidcAuth } from "../../../utils/env";
 import { Button } from "../../common/Button";
 import { showAddPasswordAuthModal } from "../../modals/account-settings/AddPasswordAuthModal";
 import { showRevokeAllTokensModal } from "../../modals/account-settings/ReauthConfirmModals";
@@ -23,14 +23,17 @@ import { Section } from "./utils";
 export function AuthenticationTab() {
   return (
     <>
+      <Show when={supportsPassword()}>
+        <PasswordAuthentication />
+      </Show>
       <Show
         when={isOidcAuth()}
         fallback={
-          <>
-            <PasswordAuthentication />
-            <ProviderAuthentication authMethod="google" />
-            <ProviderAuthentication authMethod="github" />
-          </>
+          <For each={getThirdParties()}>
+            {(thirdParty) => (
+              <ThirdPartyAuthentication thirdParty={thirdParty} />
+            )}
+          </For>
         }
       >
         <OidcAuthentication />
@@ -66,13 +69,13 @@ function PasswordAuthentication() {
   return (
     <Section
       title="password authentication settings"
-      fa={getAuthMethodIcon("password")}
+      fa={{ icon: "fa-lock" }}
       description=<>
         Add password authentication, update your password or email.
       </>
     >
       <Show
-        when={isUsingAuthenticationReactive("password")}
+        when={isUsingAuthMethod("password")}
         fallback=<Button
           text="add password authentication"
           class="w-full"
@@ -91,7 +94,7 @@ function PasswordAuthentication() {
             text="update password"
             onClick={() => showUpdatePasswordModal()}
           />
-          <Show when={hasAdditionalAuthMethodsReactive("password")}>
+          <Show when={hasOtherAuthMethods("password")}>
             <Button
               class="w-full"
               text="remove password authentication"
@@ -106,33 +109,29 @@ function PasswordAuthentication() {
   );
 }
 
-function ProviderAuthentication(props: { authMethod: ProviderAuthMethod }) {
+function ThirdPartyAuthentication(props: { thirdParty: AuthMethodInfo }) {
   return (
     <Section
-      title={`${getAuthMethodDisplay(props.authMethod)}`}
-      fa={getAuthMethodIcon(props.authMethod)}
-      description=<>
-        Add or remove {getAuthMethodDisplay(props.authMethod)} authentication.
-      </>
+      title={props.thirdParty.display}
+      fa={props.thirdParty.fa}
+      description=<>Add or remove {props.thirdParty.display} authentication.</>
     >
       <div class="flex flex-col gap-2">
-        <AuthEmail authMethod={props.authMethod} />
+        <AuthEmail authMethod={props.thirdParty.id} />
         <Show
-          when={isUsingAuthenticationReactive(props.authMethod)}
+          when={isUsingAuthMethod(props.thirdParty.id)}
           fallback=<Button
             class="w-full"
-            text={`add ${getAuthMethodDisplay(props.authMethod)} authentication`}
-            onClick={() =>
-              void addAuthProvider({ authMethod: props.authMethod })
-            }
+            text={`add ${props.thirdParty.display} authentication`}
+            onClick={() => void addAuthMethod({ method: props.thirdParty.id })}
           />
         >
           <Button
             class="w-full"
-            text={`remove ${getAuthMethodDisplay(props.authMethod)} authentication`}
-            disabled={!hasAdditionalAuthMethodsReactive(props.authMethod)}
+            text={`remove ${props.thirdParty.display} authentication`}
+            disabled={!hasOtherAuthMethods(props.thirdParty.id)}
             onClick={() =>
-              showRemoveAuthMethodModal({ authMethod: props.authMethod })
+              showRemoveAuthMethodModal({ authMethod: props.thirdParty.id })
             }
           />
         </Show>
@@ -141,9 +140,9 @@ function ProviderAuthentication(props: { authMethod: ProviderAuthMethod }) {
   );
 }
 
-function AuthEmail(props: { authMethod: AuthMethod }) {
+function AuthEmail(props: { authMethod: string }) {
   const [isRevealed, setIsRevealed] = createSignal(false);
-  const email = () => getAuthMethodEmailReactive(props.authMethod);
+  const email = () => getAuthMethodEmail(props.authMethod);
 
   return (
     <Show when={email()}>

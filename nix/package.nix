@@ -57,7 +57,7 @@ let
     inherit version pnpm;
     src = workspaceSrc;
     fetcherVersion = 4;
-    hash = "sha256-05tbSoNgbU+nWKSoB9+M47rhnym86eQlPFLA0w0WkyU=";
+    hash = "sha256-O/hJhRKWZtHjZJEBGqgLEIZFsbF29ggPsG3Kh5H+V0Y=";
   };
 
   # the installed workspace with the internal packages built. Its inputs don't

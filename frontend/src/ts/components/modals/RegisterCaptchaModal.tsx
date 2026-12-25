@@ -8,7 +8,7 @@ import {
   Captcha,
   CAPTCHA_DISABLED_TOKEN,
   isCaptchaEnabled,
-} from "../ui/form/Captcha";
+} from "../common/form/Captcha";
 
 const {
   promise: captchaPromise,

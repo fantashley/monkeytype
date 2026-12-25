@@ -1,10 +1,8 @@
 import { createSignal } from "solid-js";
 import { debounce } from "throttle-debounce";
 import { showSuccessNotification } from "./notifications";
-import { connectionEvent } from "../events/connection";
-import { onDOMReady } from "../utils/dom";
 import { addBanner, removeBanner } from "./banners";
-import { isTestActive } from "./test";
+import { isTestActive } from "../test/engine/state";
 
 const [isOnline, setOnline] = createSignal(navigator.onLine);
 export { isOnline };
@@ -41,14 +39,16 @@ const throttledHandleState = debounce(5000, () => {
   }
 });
 
-connectionEvent.subscribe((newState) => {
+function handleConnectionChange(newState: boolean): void {
   setOnline(newState);
   throttledHandleState();
-});
+}
 
-onDOMReady(() => {
+export function initConnection(): void {
+  window.addEventListener("online", () => handleConnectionChange(true));
+  window.addEventListener("offline", () => handleConnectionChange(false));
   setOnline(navigator.onLine);
   if (!isOnline()) {
     showOfflineBanner();
   }
-});
+}
