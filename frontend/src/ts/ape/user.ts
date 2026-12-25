@@ -1,8 +1,9 @@
+import { createRoot } from "solid-js";
 import { GetUserResponse } from "@monkeytype/contracts/users";
 import Ape from ".";
 import { createEffectOn } from "../hooks/effects";
-import { isAuthenticated } from "../states/core";
-import { SnapshotInitError } from "../utils/snapshot-init-error";
+import { isAuthenticated } from "../auth/state";
+import { UserDataLoadError } from "../utils/user-data-load-error";
 
 type CacheType = GetUserResponse["data"];
 
@@ -19,13 +20,17 @@ async function sync(): Promise<void> {
     return;
   }
 
+  await download();
+}
+
+async function download(): Promise<void> {
   if (cache !== undefined) return;
 
   fetchPromise ??= (async () => {
     const response = await Ape.users.get();
 
     if (response.status !== 200) {
-      throw new SnapshotInitError(
+      throw new UserDataLoadError(
         `${response.body.message} (user)`,
         response.status,
       );
@@ -41,14 +46,35 @@ async function sync(): Promise<void> {
   }
 }
 
-function reset(): void {
+/**
+ * Whether the backend has no user for the auth provider's signed in account
+ * yet. For auth providers to call before they report the account signed in;
+ * the user data load then reuses the response. Any other failure is left for
+ * that load to report.
+ */
+export async function isUserMissing(): Promise<boolean> {
+  try {
+    await download();
+    return false;
+  } catch (e) {
+    return e instanceof UserDataLoadError && e.responseCode === 404;
+  }
+}
+
+/**
+ * Drops the cached response, so the next read downloads again. The cache only
+ * shares one request between a load's readers (user, tags, filter presets).
+ */
+export function clearUserResponse(): void {
   cache = undefined;
   fetchPromise = null;
 }
 
 // clear cache + reset promise on logout
-createEffectOn(isAuthenticated, (isAuthenticated) => {
-  if (!isAuthenticated) {
-    reset();
-  }
-});
+createRoot(() =>
+  createEffectOn(isAuthenticated, (isAuthenticated) => {
+    if (!isAuthenticated) {
+      clearUserResponse();
+    }
+  }),
+);

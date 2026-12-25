@@ -1,14 +1,15 @@
-import { createRoot } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // opens indexedDB on import, which jsdom lacks
-vi.mock("../../src/ts/controllers/theme-controller", () => ({
+vi.mock("../../src/ts/theme", () => ({
   randomizeTheme: vi.fn(),
 }));
 
 import { __testing as configTesting } from "../../src/ts/config/testing";
-import * as TestUI from "../../src/ts/test/test-ui";
-import { ElementWithUtils } from "../../src/ts/utils/dom";
+import { createWordRegistry } from "../../src/ts/components/pages/test/word-registry";
+import { replaceWords } from "../../src/ts/states/words-render";
+import { createWordsLayout } from "../../src/ts/components/pages/test/words-layout";
+import { createRoot } from "solid-js";
 
 // jsdom has no layout: words get a fake one, 5 per line
 const wordsPerLine = 5;
@@ -46,36 +47,43 @@ function fakeLayout(): void {
   });
 }
 
-/** Renders #typingTest > #wordsWrapper > #words with `count` words. */
+/** Renders #wordsWrapper > #words with `count` words, and lays them out. */
 function renderWords(count: number): HTMLElement {
-  const typingTest = document.createElement("div");
   const wordsWrapper = document.createElement("div");
   const words = document.createElement("div");
+  const registry = createWordRegistry();
   for (let i = 0; i < count; i++) {
     words.insertAdjacentHTML(
       "beforeend",
-      `<div class="word" data-wordindex="${i}"><letter>a</letter></div>`,
+      `<div class="word" data-wordindex="${i}"><letter data-ui-element="letter">a</letter></div>`,
     );
+    const word = words.lastElementChild as HTMLElement;
+    const letter = word.firstElementChild as HTMLElement;
+    registry.registerWord(i, {
+      el: word,
+      getLetter: (index) => (index === 0 ? letter : undefined),
+      getLetterCount: () => 1,
+    });
   }
   wordsWrapper.append(words);
-  typingTest.append(wordsWrapper);
-  document.body.append(typingTest);
+  document.body.append(wordsWrapper);
 
-  const controller = new AbortController();
-  createRoot((dispose) => {
-    TestUI.init(
-      {
-        words: new ElementWithUtils(words),
-        wordsWrapper: new ElementWithUtils(wordsWrapper),
-        typingTest: new ElementWithUtils(typingTest),
-      },
-      controller.signal,
-    );
-    cleanups.push(() => {
-      controller.abort();
-      dispose();
-      typingTest.remove();
+  const dispose = createRoot((dispose) => {
+    createWordsLayout({
+      registry,
+      words: () => words,
+      wordsWrapper: () => wordsWrapper,
+      caret: () => undefined,
+      paceCaret: () => undefined,
     });
+    return dispose;
+  });
+  // new words: laid out from scratch. The store stays empty, the fake words
+  // are registered above
+  replaceWords([], { activeWordIndex: 0 });
+  cleanups.push(() => {
+    dispose();
+    wordsWrapper.remove();
   });
   return wordsWrapper;
 }
@@ -98,8 +106,6 @@ describe("words wrapper height", () => {
     // 10 lines of words
     const wordsWrapper = renderWords(wordsPerLine * 10);
 
-    TestUI.__testing.updateWordsWrapperHeight(true);
-
     expect(wordsWrapper.style.height).toBe(`${lineHeight * 3}px`);
   });
 
@@ -111,8 +117,6 @@ describe("words wrapper height", () => {
     });
     const wordsWrapper = renderWords(wordsPerLine * 10);
 
-    TestUI.__testing.updateWordsWrapperHeight(true);
-
     expect(wordsWrapper.style.height).toBe(`${lineHeight * 3}px`);
   });
 
@@ -120,8 +124,6 @@ describe("words wrapper height", () => {
     configTesting.replaceConfig({ mode: "words", tapeMode: "off" });
     // one line of words
     const wordsWrapper = renderWords(wordsPerLine);
-
-    TestUI.__testing.updateWordsWrapperHeight(true);
 
     expect(wordsWrapper.style.height).toBe(`${lineHeight * 3}px`);
   });

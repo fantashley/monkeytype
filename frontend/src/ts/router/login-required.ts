@@ -32,7 +32,7 @@ export async function isLoginRequired(
   // while it's retried (eg. by the login page)
   if (state !== undefined && state.errorUpdateCount > 0) return true;
 
-  const { data } = await tryCatch(queryClient.fetchQuery(options));
+  const { data } = await tryCatch(queryClient.query(options));
   return data?.users.loginRequired ?? true;
 }
 

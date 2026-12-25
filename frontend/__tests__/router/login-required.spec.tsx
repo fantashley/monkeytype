@@ -105,7 +105,7 @@ describe("login required", () => {
       await app.settle();
       expect(app.shownPage()).toBe("test");
 
-      void app.queryClient.prefetchQuery(getServerConfigurationQueryOptions());
+      void app.queryClient.query(getServerConfigurationQueryOptions());
       serverConfiguration.resolve(configuration(true));
       await app.settle();
 
@@ -124,7 +124,7 @@ describe("login required", () => {
       });
       await app.settle();
 
-      await app.queryClient.fetchQuery(getServerConfigurationQueryOptions());
+      await app.queryClient.query(getServerConfigurationQueryOptions());
       await app.settle();
 
       expect(app.shownPage()).toBe("settings");

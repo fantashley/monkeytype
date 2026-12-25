@@ -7,3 +7,10 @@ export function isDevEnvironment(): boolean {
 export function isSelfHosted(): boolean {
   return envConfig.isSelfHosted;
 }
+
+/**
+ * true if accounts are managed by an external OpenID Connect provider instead of firebase
+ */
+export function isOidcAuth(): boolean {
+  return envConfig.authProvider === "oidc";
+}

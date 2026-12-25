@@ -120,7 +120,7 @@ export function authenticateTsRestRequest<
 
     const country = req.headers["cf-ipcountry"] as string;
     if (country) {
-      recordRequestCountry(country, req);
+      recordRequestCountry(country);
     }
 
     // if (req.method !== "OPTIONS" && req?.ctx?.decodedToken?.uid) {

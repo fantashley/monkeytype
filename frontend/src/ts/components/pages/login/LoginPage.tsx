@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/solid-query";
 import { JSXElement, Show, Suspense } from "solid-js";
 
-import { isOidcAuth } from "../../../auth-provider";
 import { getServerConfigurationQueryOptions } from "../../../queries/server-configuration";
 import { getLoginPageInputsEnabled } from "../../../states/login";
+import { isOidcAuth } from "../../../utils/env";
 import { LoadingCircle } from "../../common/LoadingCircle";
 import { Login } from "./Login";
 import { OidcLogin } from "./OidcLogin";

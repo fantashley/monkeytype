@@ -3,13 +3,13 @@ import { createRoot } from "solid-js";
 import { Configuration } from "@monkeytype/schemas/configuration";
 import Ape from "../../src/ts/ape";
 import * as ServerConfiguration from "../../src/ts/ape/server-configuration";
-import * as CoreSignals from "../../src/ts/states/core";
 import * as Notifications from "../../src/ts/states/notifications";
 import {
   maxMailboxSize,
   refetchInboxCollection,
   useInboxQuery,
 } from "../../src/ts/collections/inbox";
+import { setTestUserId } from "../__harness__/auth-user";
 
 //mock modules to avoid dependencies
 vi.mock("../../src/ts/ape", () => ({
@@ -32,7 +32,7 @@ describe("inbox collection", () => {
   }
 
   beforeAll(() => {
-    vi.spyOn(CoreSignals, "isAuthenticated").mockReturnValue(true);
+    setTestUserId("uid");
     mockInboxEnabled(false);
     //subscribe to the collection so it syncs
     createRoot(() => useInboxQuery(() => true));

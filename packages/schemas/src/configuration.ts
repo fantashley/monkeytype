@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SavedEventLogSlotSchema } from "./event-log";
 import { DefaultTimeModeSchema } from "./shared";
 
 /* ValidModeRuleSchema allows complex rules like `"mode2": "(15|60)"`. We don't want a strict validation here. */
@@ -47,6 +48,17 @@ export const ConfigurationSchema = z.object({
       premiumUser: z.number().int().nonnegative(),
     }),
     maxBatchSize: z.number().int().nonnegative(),
+    savedEventLog: z.object({
+      enabled: z.boolean(),
+      required: z.boolean(),
+      minWpm: z.number().nonnegative(),
+      /**
+       * the slots a log is saved to: `${mode}${mode2}` (eg. `time60`) or
+       * `${language}${mode}${mode2}` (eg. `englishtime60`). A result goes to
+       * the first key it matches.
+       */
+      keys: z.array(SavedEventLogSlotSchema),
+    }),
   }),
   users: z.object({
     signUp: z.boolean(),

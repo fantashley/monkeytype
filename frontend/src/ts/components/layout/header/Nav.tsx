@@ -7,12 +7,12 @@ import {
   Show,
 } from "solid-js";
 
+import { isAuthenticated } from "../../../auth/state";
 import { usePendingConnectionsQuery } from "../../../collections/connections";
-import { restartTestEvent } from "../../../events/test";
 import { createEffectOn } from "../../../hooks/effects";
 import { useRefWithUtils } from "../../../hooks/useRefWithUtils";
 import { getServerConfigurationQueryOptions } from "../../../queries/server-configuration";
-import { isAuthenticated } from "../../../states/core";
+import { getUserData } from "../../../queries/user";
 import {
   getAccountButtonSpinner,
   getAnimatedLevel,
@@ -21,8 +21,8 @@ import {
 import { getLastKnownLoginRequired } from "../../../states/login-required";
 import { showModal } from "../../../states/modals";
 import { getRoutePage } from "../../../states/router";
-import { getSnapshot } from "../../../states/snapshot";
-import { getFocus } from "../../../states/test";
+import { isFocusMode } from "../../../states/test";
+import { restartTest } from "../../../test/test-logic";
 import { cn } from "../../../utils/cn";
 import { getLevelFromTotalXp } from "../../../utils/levels";
 import { Anime } from "../../common/anime";
@@ -51,26 +51,30 @@ export function Nav(): JSXElement {
 
   const buttonClass = () =>
     cn("aspect-square", {
-      "opacity-(--nav-focus-opacity)": getFocus(),
+      "opacity-(--nav-focus-opacity)": isFocusMode(),
     });
 
-  createEffectOn(getSnapshot, (snapshot) => {
-    if (snapshot === undefined) {
-      setAnimatedLevel(0);
-      return;
-    }
-    setAnimatedLevel(getLevelFromTotalXp(snapshot.xp ?? 0));
-  });
+  // on sign in and out only: XP gains animate the level through the XP bar
+  createEffectOn(
+    () => getUserData()?.uid,
+    (uid) => {
+      if (uid === undefined) {
+        setAnimatedLevel(0);
+        return;
+      }
+      setAnimatedLevel(getLevelFromTotalXp(getUserData()?.xp ?? 0));
+    },
+  );
 
   const showFriendsNotificationBubble = createMemo((): boolean => {
     return pendingConnections().length > 0;
   });
 
   const showAlertsNotificationBubble = createMemo((): boolean => {
-    const snapshot = getSnapshot();
-    if (snapshot === undefined) return false;
+    const userData = getUserData();
+    if (userData === undefined) return false;
 
-    return snapshot.inboxUnreadSize > 0;
+    return userData.inboxUnreadSize > 0;
   });
 
   const serverConfig = useQuery(() => getServerConfigurationQueryOptions());
@@ -100,7 +104,7 @@ export function Nav(): JSXElement {
             "data-nav-item": "test",
           }}
           onClick={() => {
-            if (getRoutePage() === "test") restartTestEvent.dispatch();
+            if (getRoutePage() === "test") void restartTest();
           }}
         />
         <Button
@@ -164,7 +168,7 @@ export function Nav(): JSXElement {
       </Show>
       <AnimePresence exitBeforeEnter>
         <Show
-          when={getSnapshot()}
+          when={getUserData()}
           fallback={
             <Anime
               initial={{ opacity: 0 }}
@@ -197,14 +201,7 @@ export function Nav(): JSXElement {
             >
               <div
                 ref={accountMenuRef}
-                class={cn(
-                  "relative",
-                  !getFocus() &&
-                    "hover:**:data-[ui-element='accountMenu']:pointer-events-auto hover:**:data-[ui-element='accountMenu']:opacity-100",
-                  "has-focus-visible:**:data-[ui-element='accountMenu']:pointer-events-auto has-focus-visible:**:data-[ui-element='accountMenu']:opacity-100",
-                  getAccountMenuOpen() &&
-                    "**:data-[ui-element='accountMenu']:pointer-events-auto **:data-[ui-element='accountMenu']:opacity-100",
-                )}
+                class="group/account-menu relative"
                 // oxlint-disable-next-line react/no-unknown-property
                 on:click={(e: MouseEvent) => {
                   if (isCoarse()) {
@@ -222,8 +219,12 @@ export function Nav(): JSXElement {
                   variant="text"
                   class={cn(
                     "h-full",
-                    "hover:**:data-[ui-element='userLevel']:bg-(--themable-button-hover-text)",
-                    { "opacity-(--nav-focus-opacity)": getFocus() },
+                    // the level badge's background reads this var: swap it
+                    // on hover instead of targeting the badge with a
+                    // descendant selector, which every element would be tested
+                    // against on each style recalc
+                    "hover:[--themable-button-text:var(--themable-button-hover-text)]",
+                    { "opacity-(--nav-focus-opacity)": isFocusMode() },
                   )}
                   to="/account"
                   dataset={{
@@ -242,6 +243,14 @@ export function Nav(): JSXElement {
                   />
                 </Button>
                 <AccountMenu
+                  class={cn(
+                    // group variants: only the menu is tested against these
+                    // selectors, unlike descendant (`**:`) variants
+                    !isFocusMode() &&
+                      "group-hover/account-menu:pointer-events-auto group-hover/account-menu:opacity-100",
+                    "group-has-focus-visible/account-menu:pointer-events-auto group-has-focus-visible/account-menu:opacity-100",
+                    getAccountMenuOpen() && "pointer-events-auto opacity-100",
+                  )}
                   showFriendsNotificationBubble={showFriendsNotificationBubble()}
                 />
               </div>

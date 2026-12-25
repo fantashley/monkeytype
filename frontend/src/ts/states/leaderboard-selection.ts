@@ -1,13 +1,12 @@
 import { Configuration } from "@monkeytype/schemas/configuration";
 import { LanguageSchema } from "@monkeytype/schemas/languages";
 import { ModeSchema } from "@monkeytype/schemas/shared";
-import { Accessor, Setter } from "solid-js";
 import { z } from "zod";
-import { useLocalStorage } from "../hooks/useLocalStorage";
+import { createLocalStorageSignal } from "../hooks/createLocalStorageSignal";
 
 import { get as getServerConfiguration } from "../ape/server-configuration";
 import { SearchFlagSchema } from "../router/search-params";
-import { getSnapshot } from "./snapshot";
+import { getUserData } from "../queries/user";
 
 export const pageSize = 50;
 
@@ -87,7 +86,7 @@ export function toSelection(search: LeaderboardSearch): Selection {
   if (search.type === undefined) return getLastSelection();
   const friendsOnly =
     (search.friendsOnly ?? false) &&
-    getSnapshot() !== undefined &&
+    getUserData() !== undefined &&
     getServerConfiguration()?.connections.enabled !== false;
 
   if (search.type === "weekly") {
@@ -103,8 +102,8 @@ export function toSelection(search: LeaderboardSearch): Selection {
   };
 }
 
-function lsSelection(): [Accessor<Selection>, Setter<Selection>] {
-  return useLocalStorage<Selection>({
+function lsSelection(): ReturnType<typeof createLocalStorageSignal<Selection>> {
+  return createLocalStorageSignal<Selection>({
     key: "leaderboardSelector",
     schema: SelectionSchema,
     fallback: {

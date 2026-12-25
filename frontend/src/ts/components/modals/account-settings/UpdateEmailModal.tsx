@@ -2,20 +2,15 @@ import { UserEmailSchema } from "@monkeytype/schemas/users";
 import { z } from "zod";
 
 import Ape from "../../../ape";
-import {
-  getAuthenticatedUser,
-  getPasswordSchema,
-  isUsingPasswordAuthentication,
-  reauthenticate,
-  signOut,
-} from "../../../auth";
-import { isAuthenticated } from "../../../states/core";
+import { reauthenticate, signOut } from "../../../auth/actions";
+import { isAuthenticated, isUsingPasswordAuth } from "../../../auth/state";
 import { showNoticeNotification } from "../../../states/notifications";
 import { showSimpleModal } from "../../../states/simple-modal";
+import { getPasswordSchema } from "../../common/form/utils";
 
 export function showUpdateEmailModal(): void {
   if (!isAuthenticated()) return;
-  if (!isUsingPasswordAuthentication()) {
+  if (!isUsingPasswordAuth()) {
     showNoticeNotification("Password authentication is not enabled");
     return;
   }
@@ -51,18 +46,16 @@ export function showUpdateEmailModal(): void {
         };
       }
 
-      const reauth = await reauthenticate({ password });
+      const reauth = await reauthenticate({ method: "password", password });
       if (reauth.status !== "success") {
-        return {
-          status: reauth.status,
-          message: reauth.message,
-        };
+        // reauthenticate already told the user
+        return { status: reauth.status, showNotification: false };
       }
 
       const response = await Ape.users.updateEmail({
         body: {
           newEmail: email,
-          previousEmail: getAuthenticatedUser()?.email as string,
+          previousEmail: reauth.user.email as string,
         },
       });
 

@@ -3,7 +3,7 @@ import { Language } from "@monkeytype/schemas/languages";
 import { Mode } from "@monkeytype/schemas/shared";
 import { Accessor, createEffect, For, JSXElement, Show } from "solid-js";
 
-import { isAuthenticated } from "../../../states/core";
+import { isAuthenticated } from "../../../auth/state";
 import {
   isValidAllTimeSelection,
   Selection,
