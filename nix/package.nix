@@ -2,6 +2,7 @@
   lib,
   stdenv,
   nodejs_24,
+  nodejs-slim_24,
   pnpm_11,
   fetchPnpmDeps,
   pnpmConfigHook,
@@ -14,7 +15,9 @@
 
 let
   nodejs = nodejs_24;
-  pnpm = pnpm_11;
+  # nixpkgs runs pnpm on its default Node (26 since 2026-12), and pnpm checks
+  # package.json's engines.node against the Node it runs on. Use ours.
+  pnpm = pnpm_11.override { nodejs-slim = nodejs-slim_24; };
 
   # the dependencies and the internal packages, without the backend and
   # frontend sources, so that changes to those don't reinstall the workspace
